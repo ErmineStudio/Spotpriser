@@ -16,7 +16,7 @@ param(
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
 
-$currencies = @('SEK', 'EUR', 'NOK', 'DKK')
+$currencies = @('SEK')   # Appen visar bara svenska kronor.
 $apiBase    = 'https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices'
 $dataDir    = Join-Path (Split-Path $PSScriptRoot -Parent) 'data'
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null

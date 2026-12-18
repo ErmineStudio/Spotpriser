@@ -137,6 +137,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .del{min-height:44px;border:1px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:10px;font-size:20px;cursor:pointer}
 input[type=text],input[type=number]{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:0 10px;width:100%}
 .presets{display:flex;flex-wrap:wrap;gap:8px}
+.mbtn{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;padding:0 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;font:inherit;font-size:16px;cursor:pointer;text-align:left}
+.mbtn span{color:var(--ink2);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mbtn span::after{content:" ›";font-size:18px}
+.dlgForm{display:grid;gap:14px;padding-top:14px}
+.total{padding:6px 8px 8px;border-bottom:1px solid var(--line);margin-bottom:4px;font-size:14px;color:var(--ink2);line-height:1.45}
+.total .l1 b{font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+.total .l1 b small{font-size:13px;font-weight:500;color:var(--ink2);margin-left:3px}
+.total .l2 b{color:var(--ink);font-variant-numeric:tabular-nums}
 footer{font-size:13px;color:var(--ink2);margin-top:18px}
 footer a{color:var(--accent)}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 8px}}
@@ -175,25 +183,12 @@ footer a{color:var(--accent)}
       <span class="lbl" id="lAreas">Elområden</span>
       <div class="chips" role="group" aria-labelledby="lAreas" id="areas"></div>
       <div class="duo">
-        <label class="group"><span class="lbl">Valuta</span>
-          <select id="cur"><option value="SEK">SEK – svenska kronor</option><option value="EUR">EUR – euro</option><option value="NOK">NOK – norska kronor</option><option value="DKK">DKK – danska kronor</option></select>
-        </label>
-        <label class="group"><span class="lbl">Enhet</span>
-          <select id="unit"><option value="kwh">per kWh</option><option value="mwh">per MWh</option></select>
-        </label>
-      </div>
-      <div class="duo">
         <div class="group">
           <span class="lbl" id="lType">Diagram</span>
           <div class="seg" role="group" aria-labelledby="lType" id="type">
             <button data-v="line">Linje</button><button data-v="bar">Staplar</button>
           </div>
         </div>
-        <label class="group"><span class="lbl">Upplösning</span>
-          <select id="res"><option value="auto">Automatisk</option><option value="15">15 minuter</option><option value="h">Timme</option><option value="d">Dygn</option></select>
-        </label>
-      </div>
-      <div class="duo">
         <div class="group">
           <span class="lbl" id="lVat">Moms (25 %)</span>
           <div class="seg" role="group" aria-labelledby="lVat" id="vat">
@@ -201,14 +196,45 @@ footer a{color:var(--accent)}
           </div>
         </div>
       </div>
+      <button class="mbtn" id="openSet"><b>Inställningar</b><span id="setSum"></span></button>
+      <button class="mbtn" id="openAdd"><b>Tillägg</b><span id="addSum"></span></button>
     </div>
   </section>
+
+  <dialog id="setDlg" aria-labelledby="setTitle">
+    <div class="dlgHead"><h2 id="setTitle">Inställningar</h2><button class="btn primary" data-close>Klar</button></div>
+    <div class="dlgBody dlgForm">
+      <label class="group"><span class="lbl">Enhet</span>
+        <select id="unit"><option value="kwh">per kWh</option><option value="mwh">per MWh</option></select>
+      </label>
+      <label class="group"><span class="lbl">Upplösning</span>
+        <select id="res"><option value="auto">Automatisk</option><option value="15">15 minuter</option><option value="h">Timme</option><option value="d">Dygn</option></select>
+      </label>
+    </div>
+  </dialog>
+
+  <dialog id="addDlg" aria-labelledby="addTitle">
+    <div class="dlgHead"><h2 id="addTitle">Tillägg</h2><button class="btn primary" data-close>Klar</button></div>
+    <div class="dlgBody dlgForm">
+      <label class="group"><span class="lbl">Abonnemangsavgift (kr/år)</span><input type="text" inputmode="decimal" autocomplete="off" id="addSub" data-k="sub" placeholder="till exempel 2 400"></label>
+      <label class="group"><span class="lbl">Elöverföringsavgift (öre/kWh)</span><input type="text" inputmode="decimal" autocomplete="off" id="addNet" data-k="net" placeholder="till exempel 25"></label>
+      <label class="group"><span class="lbl">Energiskatt (öre/kWh)</span><input type="text" inputmode="decimal" autocomplete="off" id="addTax" data-k="tax" placeholder="till exempel 43,9"></label>
+      <div class="group">
+        <span class="lbl" id="lAddVat">Beloppen ovan är angivna</span>
+        <div class="seg" role="group" aria-labelledby="lAddVat" id="addVat">
+          <button data-v="0">Utan moms</button><button data-v="1">Med moms</button>
+        </div>
+      </div>
+      <p class="hint">Avgifterna läggs ihop med spotpriset i rutan ovanför grafen. Där räknas de om så att de visas med eller utan moms, på samma sätt som spotpriset. Abonnemanget visas per månad, alltså årsavgiften delad med 12.</p>
+    </div>
+  </dialog>
 
   <div class="status" id="status" aria-live="polite"></div>
   <div class="bar" id="progress" hidden><div></div></div>
   <ul class="notes" id="notes"></ul>
 
   <section class="chartBox" id="chartBox">
+    <div class="total" id="total" aria-live="polite" hidden></div>
     <div class="chartHead"><span id="unitLbl"></span><span id="resLbl"></span></div>
     <svg id="chart" role="img" aria-label="Diagram över spotpriser"></svg>
     <div class="tip" id="tip"></div>
@@ -287,9 +313,10 @@ const fShort = new Intl.DateTimeFormat('sv-SE',{timeZone:'UTC',day:'numeric',mon
 const isoWeek = s => { const d = parseD(s); const day = (d.getUTCDay()+6)%7; d.setUTCDate(d.getUTCDate()-day+3); const y = new Date(Date.UTC(d.getUTCFullYear(),0,4)); return 1+Math.round(((d-y)/864e5-3+((y.getUTCDay()+6)%7))/7); };
 
 // ---------- tillstånd ----------
-const defaults = {period:'day',date:today(),from:addDays(today(),-6),to:today(),cur:'SEK',unit:'kwh',type:'line',res:'auto',vat:false,areas:{SE1:true,SE2:true,SE3:true,SE4:true}};
+const defaults = {period:'day',date:today(),from:addDays(today(),-6),to:today(),cur:'SEK',unit:'kwh',type:'line',res:'auto',vat:false,sub:null,net:null,tax:null,addVat:false,areas:{SE1:true,SE2:true,SE3:true,SE4:true}};
 let S = {...defaults};
 try { const saved = JSON.parse(localStorage.getItem('spotpris') || 'null'); if (saved) S = {...defaults, ...saved, areas:{...defaults.areas, ...(saved.areas||{})}, date:today()}; } catch(e) {}
+S.cur = 'SEK'; // Appen är gjord för Sverige: priserna visas alltid i svenska kronor.
 const save = () => { try { localStorage.setItem('spotpris', JSON.stringify(S)); } catch(e) {} };
 
 function periodRange() {
@@ -438,7 +465,27 @@ function render() {
   if (meta.updated) setStatus(`Uppdaterat av Nord Pool <b>${esc(new Intl.DateTimeFormat('sv-SE',{timeZone:TZ,dateStyle:'short',timeStyle:'short'}).format(Date.parse(meta.updated)))}</b> · ${raw.length ? esc(String(series.length)) + ' punkter' : ''}`);
   else setStatus(raw.length ? '' : 'Inga priser att visa för vald period.');
 
-  computeChartWins(); drawChart(); renderDevices(); renderStats(); renderTable(); syncControls();
+  computeChartWins(); drawChart(); renderDevices(); renderStats(); renderTable(); syncControls(); renderTotal();
+}
+
+// Totalt pris just nu: spotpris + energiskatt + elöverföring per kWh, och abonnemanget per månad.
+// Visas alltid i öre/kWh och kr/månad, med eller utan moms enligt spotprisets momsval.
+function renderTotal() {
+  const box = $('total'), now = Date.now();
+  const area = visibleAreas()[0], p = upcoming.find(x => now >= x.s && now < x.e);
+  const spot = p && area ? p.v[area] : null;
+  const has = ['sub','net','tax'].some(k => S[k] > 0);
+  if (typeof spot !== 'number') { box.hidden = true; return; }
+  const f1 = new Intl.NumberFormat('sv-SE',{minimumFractionDigits:1,maximumFractionDigits:1});
+  const kr = new Intl.NumberFormat('sv-SE',{maximumFractionDigits:0});
+  const conv = vatF() / (S.addVat ? 1 + VAT : 1);
+  const sp = spot / 10 * vatF(), tax = (S.tax || 0) * conv, net = (S.net || 0) * conv, sub = (S.sub || 0) / 12 * conv;
+  const mv = S.vat ? 'inkl. moms' : 'exkl. moms';
+  box.hidden = false;
+  box.innerHTML = has
+    ? `<div class="l1">Just nu i ${area}: <b>${f1.format(sp + tax + net)}<small>öre/kWh</small></b> = spotpris ${f1.format(sp)} + energiskatt ${f1.format(tax)} + elöverföring ${f1.format(net)}, ${mv}</div>` +
+      `<div class="l2">Abonnemang <b>${kr.format(sub)} kr/månad</b>${S.sub > 0 ? '' : ' (ej ifyllt)'}</div>`
+    : `<div class="l1">Just nu i ${area}: <b>${f1.format(sp)}<small>öre/kWh</small></b> spotpris, ${mv}</div><div class="l2">Fyll i avgifter under Tillägg för att se totalpriset.</div>`;
 }
 
 function drawChart() {
@@ -647,7 +694,7 @@ async function loadUpcoming() {
   const pts = [];
   for (const r of res) if (r && r.status === 'ok') for (const e of r.data.multiAreaEntries || []) pts.push({s:Date.parse(e.deliveryStart), e:Date.parse(e.deliveryEnd), v:e.entryPerArea || {}});
   upcoming = pts.sort((x,y) => x.s - y.s);
-  renderDevices();
+  renderDevices(); renderTotal();
   if (meta.a) { computeChartWins(); drawChart(); }
 }
 
@@ -772,11 +819,16 @@ function syncControls() {
   for (const b of $('period').children) b.setAttribute('aria-pressed', b.dataset.v === S.period);
   for (const b of $('type').children) b.setAttribute('aria-pressed', b.dataset.v === S.type);
   for (const b of $('vat').children) b.setAttribute('aria-pressed', b.dataset.v === (S.vat ? '1' : '0'));
+  for (const b of $('addVat').children) b.setAttribute('aria-pressed', b.dataset.v === (S.addVat ? '1' : '0'));
+  $('setSum').textContent = `${UNITS[S.cur][S.unit]} · ${{auto:'Automatisk','15':'15 min','h':'Timme','d':'Dygn'}[S.res]}`;
+  const nAdd = ['sub','net','tax'].filter(k => S[k] > 0).length;
+  $('addSum').textContent = nAdd ? `${nAdd} ${nAdd === 1 ? 'avgift' : 'avgifter'} · ${S.addVat ? 'inkl.' : 'exkl.'} moms` : 'Inga avgifter';
+  for (const el of $('addDlg').querySelectorAll('input[data-k]')) if (document.activeElement !== el) el.value = S[el.dataset.k] == null ? '' : String(S[el.dataset.k]).replace('.', ',');
   for (const b of $('areas').children) b.setAttribute('aria-pressed', !!S.areas[b.dataset.v]);
   $('navRow').hidden = S.period === 'range';
   $('rangeRow').hidden = S.period !== 'range';
   $('date').value = S.date; $('from').value = S.from; $('to').value = S.to;
-  $('cur').value = S.cur; $('unit').value = S.unit; $('res').value = S.res;
+  $('unit').value = S.unit; $('res').value = S.res;
   $('unit').options[0].textContent = 'per kWh (' + UNITS[S.cur].kwh + ')';
   $('unit').options[1].textContent = 'per MWh (' + UNITS[S.cur].mwh + ')';
   const [, b] = periodRange();
@@ -789,8 +841,20 @@ const change = (fn, reload = true) => { fn(); save(); syncControls(); if (reload
 $('period').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) change(() => { if (v === 'range' && S.period !== 'range') { const [a,b] = periodRange(); S.from = a; S.to = b; } S.period = v; }); });
 $('type').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) change(() => S.type = v, false); });
 $('vat').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) change(() => S.vat = v === '1', false); });
+// Menyerna Inställningar och Tillägg
+$('openSet').addEventListener('click', () => $('setDlg').showModal());
+$('openAdd').addEventListener('click', () => $('addDlg').showModal());
+for (const dlg of [$('setDlg'), $('addDlg')]) {
+  dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+}
+$('addVat').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.addVat = v === '1'; save(); syncControls(); renderTotal(); } });
+$('addDlg').addEventListener('input', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  const v = parseFloat(e.target.value.replace(/\s/g, '').replace(',', '.'));
+  S[k] = v > 0 ? v : null; save(); syncControls(); renderTotal();
+});
 $('areas').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; if (S.areas[v] && visibleAreas().length === 1) return; change(() => S.areas[v] = !S.areas[v], false); });
-$('cur').addEventListener('change', e => change(() => S.cur = e.target.value));
 $('unit').addEventListener('change', e => change(() => S.unit = e.target.value, false));
 $('res').addEventListener('change', e => change(() => S.res = e.target.value, false));
 $('date').addEventListener('change', e => { if (e.target.value) change(() => S.date = e.target.value); });
@@ -829,7 +893,7 @@ setInterval(async () => {
   else if (meta.a) { computeChartWins(); drawChart(); }
 }, 5 * 6e4);
 // Varje minut: lås starttider som har passerats och ta bort maskiner som är klara.
-setInterval(() => { if (!devices.length) return; renderDevices(); if (meta.a) { computeChartWins(); drawChart(); } }, 6e4);
+setInterval(() => { renderTotal(); if (!devices.length) return; renderDevices(); if (meta.a) { computeChartWins(); drawChart(); } }, 6e4);
 // Ändra namn, programtid och förbrukning direkt på kortet.
 function openEdit(d) {
   editId = d.id;
