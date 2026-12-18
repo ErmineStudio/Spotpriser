@@ -216,16 +216,10 @@ footer a{color:var(--accent)}
   <dialog id="addDlg" aria-labelledby="addTitle">
     <div class="dlgHead"><h2 id="addTitle">Tillägg</h2><button class="btn primary" data-close>Klar</button></div>
     <div class="dlgBody dlgForm">
-      <label class="group"><span class="lbl">Abonnemangsavgift (kr/år)</span><input type="text" inputmode="decimal" autocomplete="off" id="addSub" data-k="sub" placeholder="till exempel 2 400"></label>
-      <label class="group"><span class="lbl">Elöverföringsavgift (öre/kWh)</span><input type="text" inputmode="decimal" autocomplete="off" id="addNet" data-k="net" placeholder="till exempel 25"></label>
-      <label class="group"><span class="lbl">Energiskatt (öre/kWh)</span><input type="text" inputmode="decimal" autocomplete="off" id="addTax" data-k="tax" placeholder="till exempel 43,9"></label>
-      <div class="group">
-        <span class="lbl" id="lAddVat">Beloppen ovan är angivna</span>
-        <div class="seg" role="group" aria-labelledby="lAddVat" id="addVat">
-          <button data-v="0">Utan moms</button><button data-v="1">Med moms</button>
-        </div>
-      </div>
-      <p class="hint">Avgifterna läggs ihop med spotpriset i rutan ovanför grafen. Där räknas de om så att de visas med eller utan moms, på samma sätt som spotpriset. Abonnemanget visas per månad, alltså årsavgiften delad med 12.</p>
+      <label class="group"><span class="lbl">Abonnemangsavgift (kr/år, utan moms)</span><input type="text" inputmode="decimal" autocomplete="off" id="addSub" data-k="sub" placeholder="till exempel 2 400"></label>
+      <label class="group"><span class="lbl">Elöverföringsavgift (öre/kWh, utan moms)</span><input type="text" inputmode="decimal" autocomplete="off" id="addNet" data-k="net" placeholder="till exempel 25"></label>
+      <label class="group"><span class="lbl">Energiskatt (öre/kWh, utan moms)</span><input type="text" inputmode="decimal" autocomplete="off" id="addTax" data-k="tax" placeholder="till exempel 43,9"></label>
+      <p class="hint">Ange beloppen utan moms. Avgifterna läggs ihop med spotpriset i rutan ovanför grafen, och momsvippan på startsidan styr om allt visas med eller utan moms. Abonnemanget visas per månad, alltså årsavgiften delad med 12.</p>
     </div>
   </dialog>
 
@@ -313,7 +307,7 @@ const fShort = new Intl.DateTimeFormat('sv-SE',{timeZone:'UTC',day:'numeric',mon
 const isoWeek = s => { const d = parseD(s); const day = (d.getUTCDay()+6)%7; d.setUTCDate(d.getUTCDate()-day+3); const y = new Date(Date.UTC(d.getUTCFullYear(),0,4)); return 1+Math.round(((d-y)/864e5-3+((y.getUTCDay()+6)%7))/7); };
 
 // ---------- tillstånd ----------
-const defaults = {period:'day',date:today(),from:addDays(today(),-6),to:today(),cur:'SEK',unit:'kwh',type:'line',res:'auto',vat:false,sub:null,net:null,tax:null,addVat:false,areas:{SE1:true,SE2:true,SE3:true,SE4:true}};
+const defaults = {period:'day',date:today(),from:addDays(today(),-6),to:today(),cur:'SEK',unit:'kwh',type:'line',res:'auto',vat:false,sub:null,net:null,tax:null,areas:{SE1:true,SE2:true,SE3:true,SE4:true}};
 let S = {...defaults};
 try { const saved = JSON.parse(localStorage.getItem('spotpris') || 'null'); if (saved) S = {...defaults, ...saved, areas:{...defaults.areas, ...(saved.areas||{})}, date:today()}; } catch(e) {}
 S.cur = 'SEK'; // Appen är gjord för Sverige: priserna visas alltid i svenska kronor.
@@ -478,7 +472,7 @@ function renderTotal() {
   if (typeof spot !== 'number') { box.hidden = true; return; }
   const f1 = new Intl.NumberFormat('sv-SE',{minimumFractionDigits:1,maximumFractionDigits:1});
   const kr = new Intl.NumberFormat('sv-SE',{maximumFractionDigits:0});
-  const conv = vatF() / (S.addVat ? 1 + VAT : 1);
+  const conv = vatF(); // Tilläggen anges utan moms; momsvippan på startsidan styr allt.
   const sp = spot / 10 * vatF(), tax = (S.tax || 0) * conv, net = (S.net || 0) * conv, sub = (S.sub || 0) / 12 * conv;
   const mv = S.vat ? 'inkl. moms' : 'exkl. moms';
   box.hidden = false;
@@ -819,10 +813,9 @@ function syncControls() {
   for (const b of $('period').children) b.setAttribute('aria-pressed', b.dataset.v === S.period);
   for (const b of $('type').children) b.setAttribute('aria-pressed', b.dataset.v === S.type);
   for (const b of $('vat').children) b.setAttribute('aria-pressed', b.dataset.v === (S.vat ? '1' : '0'));
-  for (const b of $('addVat').children) b.setAttribute('aria-pressed', b.dataset.v === (S.addVat ? '1' : '0'));
   $('setSum').textContent = `${UNITS[S.cur][S.unit]} · ${{auto:'Automatisk','15':'15 min','h':'Timme','d':'Dygn'}[S.res]}`;
   const nAdd = ['sub','net','tax'].filter(k => S[k] > 0).length;
-  $('addSum').textContent = nAdd ? `${nAdd} ${nAdd === 1 ? 'avgift' : 'avgifter'} · ${S.addVat ? 'inkl.' : 'exkl.'} moms` : 'Inga avgifter';
+  $('addSum').textContent = nAdd ? `${nAdd} ${nAdd === 1 ? 'avgift' : 'avgifter'}` : 'Inga avgifter';
   for (const el of $('addDlg').querySelectorAll('input[data-k]')) if (document.activeElement !== el) el.value = S[el.dataset.k] == null ? '' : String(S[el.dataset.k]).replace('.', ',');
   for (const b of $('areas').children) b.setAttribute('aria-pressed', !!S.areas[b.dataset.v]);
   $('navRow').hidden = S.period === 'range';
@@ -848,7 +841,6 @@ for (const dlg of [$('setDlg'), $('addDlg')]) {
   dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 }
-$('addVat').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.addVat = v === '1'; save(); syncControls(); renderTotal(); } });
 $('addDlg').addEventListener('input', e => {
   const k = e.target.dataset.k; if (!k) return;
   const v = parseFloat(e.target.value.replace(/\s/g, '').replace(',', '.'));
