@@ -1,0 +1,72 @@
+# Hämtar spotpriser från Nord Pool, sparar dem i data/ och publicerar appen på GitHub Pages.
+# Kräver: Settings -> Pages -> Source: "GitHub Actions" (se LAS-MIG.md).
+name: Spotpriser
+
+on:
+  schedule:
+    # Var 15:e minut kl. 10-13 UTC (11-14 svensk vintertid), när morgondagens priser publiceras.
+    - cron: '7,22,37,52 10-13 * * *'
+    # Plus ett par gånger om dagen för säkerhets skull.
+    - cron: '17 5,17 * * *'
+  workflow_dispatch:      # kör manuellt från fliken Actions
+  push:
+    branches: [main]      # publicera direkt när du laddar upp en ny version av appen
+
+permissions:
+  contents: write         # spara nya prisfiler i repot
+  pages: write
+  id-token: write
+
+concurrency:
+  group: spotpriser
+  cancel-in-progress: false
+
+jobs:
+  hamta:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.spara.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Hämta priser från Nord Pool
+        shell: pwsh
+        run: ./scripts/Hamta-Priser.ps1
+
+      - name: Spara nya priser i repot
+        id: spara
+        run: |
+          git add data
+          if git diff --staged --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Spotpriser $(date -u +%F' '%H:%M) UTC"
+            git pull --rebase
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Bygg sidan
+        if: steps.spara.outputs.changed == 'true' || github.event_name != 'schedule'
+        run: |
+          mkdir -p _site
+          cp index.html _site/
+          cp -r data _site/
+
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.spara.outputs.changed == 'true' || github.event_name != 'schedule'
+        with:
+          path: _site
+
+  publicera:
+    needs: hamta
+    if: needs.hamta.outputs.changed == 'true' || github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
