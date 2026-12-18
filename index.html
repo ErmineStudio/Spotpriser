@@ -102,7 +102,18 @@ thead th{position:sticky;top:0;background:var(--surface);border-top:0}
 .btn{padding:0 14px}
 .btn.primary{background:var(--accent);color:light-dark(#fff,#06140d);border-color:transparent;font-weight:650}
 .devCards{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
-.dev{border-radius:14px;padding:12px 14px;background:var(--mist)}
+.dev{position:relative;border-radius:14px;padding:12px 14px;background:var(--mist)}
+.dev>:last-child{padding-right:84px}
+.devEdit>:last-child{padding-right:0}
+.devEdit{display:grid;gap:10px}
+.devEdit .f2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}
+.devEdit .acts{display:flex;justify-content:flex-end;gap:8px}
+.devDel.ed{right:46px;font-size:0}
+.devDel svg{width:18px;height:18px;vertical-align:middle}
+.devDel{position:absolute;right:4px;bottom:4px;width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--ink2);font-size:24px;line-height:1;cursor:pointer}
+.devDel:hover{background:light-dark(rgba(0,0,0,.06),rgba(255,255,255,.08));color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 24px);background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:15px}
+.toast button{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;text-decoration:underline;min-height:44px;padding:0 12px;cursor:pointer;flex:none}
 .dev h3{margin:0;font-size:15px;display:flex;justify-content:space-between;gap:8px}
 .dev h3 span{font-weight:400;color:var(--ink2)}
 .dev h3 b{display:flex;align-items:center;gap:8px}
@@ -182,6 +193,14 @@ footer a{color:var(--accent)}
           <select id="res"><option value="auto">Automatisk</option><option value="15">15 minuter</option><option value="h">Timme</option><option value="d">Dygn</option></select>
         </label>
       </div>
+      <div class="duo">
+        <div class="group">
+          <span class="lbl" id="lVat">Moms (25 %)</span>
+          <div class="seg" role="group" aria-labelledby="lVat" id="vat">
+            <button data-v="0">Utan</button><button data-v="1">Med</button>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -202,6 +221,8 @@ footer a{color:var(--accent)}
     </div>
     <div class="devCards" id="devList"></div>
   </section>
+
+  <div class="toast" id="toast" role="status" hidden><span></span><button id="undo">Ångra</button></div>
 
   <dialog id="devDlg" aria-labelledby="dlgTitle">
     <div class="dlgHead">
@@ -258,6 +279,7 @@ const sthlmDate = ms => fDate.format(ms);
 const today = () => sthlmDate(Date.now());
 const fHour = new Intl.DateTimeFormat('sv-SE',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const fDay = new Intl.DateTimeFormat('sv-SE',{timeZone:TZ,weekday:'short',day:'numeric',month:'short'});
+const fWd = new Intl.DateTimeFormat('sv-SE',{timeZone:TZ,weekday:'short'});
 const fDayShort = new Intl.DateTimeFormat('sv-SE',{timeZone:TZ,day:'numeric',month:'numeric'});
 const fLong = new Intl.DateTimeFormat('sv-SE',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const fMonth = new Intl.DateTimeFormat('sv-SE',{timeZone:'UTC',month:'long',year:'numeric'});
@@ -265,7 +287,7 @@ const fShort = new Intl.DateTimeFormat('sv-SE',{timeZone:'UTC',day:'numeric',mon
 const isoWeek = s => { const d = parseD(s); const day = (d.getUTCDay()+6)%7; d.setUTCDate(d.getUTCDate()-day+3); const y = new Date(Date.UTC(d.getUTCFullYear(),0,4)); return 1+Math.round(((d-y)/864e5-3+((y.getUTCDay()+6)%7))/7); };
 
 // ---------- tillstånd ----------
-const defaults = {period:'day',date:today(),from:addDays(today(),-6),to:today(),cur:'SEK',unit:'kwh',type:'line',res:'auto',areas:{SE1:true,SE2:true,SE3:true,SE4:true}};
+const defaults = {period:'day',date:today(),from:addDays(today(),-6),to:today(),cur:'SEK',unit:'kwh',type:'line',res:'auto',vat:false,areas:{SE1:true,SE2:true,SE3:true,SE4:true}};
 let S = {...defaults};
 try { const saved = JSON.parse(localStorage.getItem('spotpris') || 'null'); if (saved) S = {...defaults, ...saved, areas:{...defaults.areas, ...(saved.areas||{})}, date:today()}; } catch(e) {}
 const save = () => { try { localStorage.setItem('spotpris', JSON.stringify(S)); } catch(e) {} };
@@ -278,7 +300,9 @@ function periodRange() {
   if (dayDiff(a,b) >= MAX_DAYS) b = addDays(a, MAX_DAYS-1);
   return [a,b];
 }
+const EXT_FROM = 9;
 function periodTitle([a,b]) {
+  if (meta.ext) return `Idag ${pad(EXT_FROM)}:00 – imorgon 24:00 · ${fShort.format(parseD(a)).replace(/\.$/, '')}–${fShort.format(parseD(b))}`;
   if (S.period === 'day') return fLong.format(parseD(a)).replace(/^./, c => c.toUpperCase());
   if (S.period === 'week') return `Vecka ${isoWeek(a)}, ${fShort.format(parseD(a))} – ${fShort.format(parseD(b))} ${b.slice(0,4)}`;
   if (S.period === 'month') return fMonth.format(parseD(a)).replace(/^./, c => c.toUpperCase());
@@ -310,24 +334,29 @@ async function load() {
   const [a,b] = periodRange();
   const last = addDays(today(), 1);
   const dates = []; for (let d = a; d <= b; d = addDays(d,1)) dates.push(d);
+  // Standardvyn (Dag + idag): när morgondagens priser finns visas idag 09:00 till midnatt imorgon.
+  const live = S.period === 'day' && a === today();
   const fetchable = dates.filter(d => d <= last);
+  if (live) fetchable.push(last);
   const results = {};
   let done = 0;
   const prog = $('progress');
   setStatus(`Hämtar priser från Nord Pool…`);
-  prog.hidden = fetchable.length < 2; prog.firstElementChild.style.width = '0%';
+  prog.hidden = dates.length < 2; prog.firstElementChild.style.width = '0%';
   const queue = [...fetchable];
   const worker = async () => {
     while (queue.length) {
       const d = queue.shift();
       try { results[d] = await getDay(d, S.cur); } catch(e) { results[d] = {status:'error', message:'Ingen kontakt med servern'}; }
       done++;
-      if (id === loadId) { prog.firstElementChild.style.width = (100*done/fetchable.length)+'%'; if (fetchable.length > 1) setStatus(`Hämtar priser från Nord Pool… ${done} av ${fetchable.length} dagar`); }
+      if (id === loadId) { prog.firstElementChild.style.width = (100*done/fetchable.length)+'%'; if (dates.length > 1) setStatus(`Hämtar priser från Nord Pool… ${done} av ${fetchable.length} dagar`); }
     }
   };
   await Promise.all([1,2,3].map(worker));
   if (id !== loadId) return;
   prog.hidden = true;
+  const ext = live && results[last]?.status === 'ok';
+  if (live && !ext) fetchable.pop();
 
   raw = []; const miss = {nodata:[], unauthorized:[], error:[], future:dates.filter(d => d > last)};
   let updated = null;
@@ -340,12 +369,16 @@ async function load() {
     } else (miss[r && r.status] || miss.error).push(d);
   }
   raw.sort((x,y) => x.s - y.s);
-  meta = {a, b, updated, miss, errMsg: Object.values(results).find(r => r && r.status === 'error')?.message};
+  if (ext) raw = raw.filter(p => sthlmDate(p.s) !== a || +fHour.format(p.s).slice(0,2) >= EXT_FROM);
+  meta = {a, b: ext ? last : b, ext, updated, miss, errMsg: Object.values(results).find(r => r && r.status === 'error')?.message};
   render();
 }
 
 // ---------- beräkning ----------
-const factor = () => S.unit === 'kwh' ? 0.1 : 1;
+// Nord Pools spotpris är utan moms. Med moms läggs svensk elmoms (25 %) på alla priser och kostnader.
+const VAT = 0.25;
+const vatF = () => S.vat ? 1 + VAT : 1;
+const factor = () => (S.unit === 'kwh' ? 0.1 : 1) * vatF();
 const decimals = () => S.unit === 'kwh' ? (S.cur === 'EUR' ? 2 : 1) : 2;
 const nf = () => new Intl.NumberFormat('sv-SE',{minimumFractionDigits:decimals(),maximumFractionDigits:decimals()});
 const visibleAreas = () => AREAS.filter(x => S.areas[x]);
@@ -388,7 +421,7 @@ function setStatus(html) { $('status').innerHTML = html; }
 
 function render() {
   const unit = UNITS[S.cur][S.unit];
-  $('unitLbl').textContent = `Pris i ${unit}`;
+  $('unitLbl').textContent = `Pris i ${unit}, ${S.vat ? 'inkl.' : 'exkl.'} moms`;
   $('sub').textContent = periodTitle([meta.a, meta.b]);
   curRes = effectiveRes();
   $('resLbl').textContent = {'15':'Kvartspriser','h':'Timmedel','d':'Dygnsmedel'}[curRes];
@@ -436,9 +469,10 @@ function drawChart() {
   // x-axel
   const spanDays = (t1 - t0) / 864e5;
   const ticks = [];
-  if (spanDays <= 1.5) {
+  if (spanDays <= 2) {
     const every = W < 500 ? 6 : 3;
-    for (const b of series) { const hm = fHour.format(b.s); const h = +hm.slice(0,2); if (hm.endsWith(':00') && h % every === 0) ticks.push([b.s, hm.slice(0,2)]); }
+    // Spänner vyn över midnatt visas veckodagen vid midnatt i stället för "00".
+    for (const b of series) { const hm = fHour.format(b.s); const h = +hm.slice(0,2); if (hm.endsWith(':00') && h % every === 0) ticks.push([b.s, h === 0 && b.s > t0 ? fWd.format(b.s) : hm.slice(0,2)]); }
   } else {
     const starts = []; let prev = '';
     for (const b of series) { const d = sthlmDate(b.s); if (d !== prev) { starts.push(b.s); prev = d; } }
@@ -620,9 +654,44 @@ async function loadUpcoming() {
 // Visar vyn nu eller framtiden används samma kommande priser som korten (idag + imorgon),
 // så att grafen och korten alltid visar samma starttid. Annars: billigaste tid inom vyn.
 function computeChartWins() {
+  pruneDevices();
   const now = Date.now(), area = devArea();
   const live = raw.length && now < raw[raw.length-1].e;
-  chartWins = devices.map(d => ({d, w: live ? bestWindow(upcoming, area, d.min, now) : bestWindow(raw, area, d.min, -Infinity)})).filter(x => x.w);
+  chartWins = devices.map(d => ({d, w: live ? planFor(d, now) : bestWindow(raw, area, d.min, -Infinity)})).filter(x => x.w);
+}
+
+// Starttiden räknas om (t.ex. när morgondagens priser kommer) fram till att den har passerats.
+// Då låses den, eftersom maskinen antas vara igång. När körningen är klar tas maskinen bort.
+function planFor(d, now = Date.now()) {
+  if (d.plan && now >= d.plan.s) return d.plan;
+  const w = bestWindow(upcoming, devArea(), d.min, now);
+  if (!w) return d.plan && d.plan.s > now ? d.plan : null;
+  if (!d.plan || d.plan.s !== w.s || d.plan.e !== w.e) { d.plan = {s: w.s, e: w.e, avg: w.avg}; saveDevices(); }
+  else d.plan.avg = w.avg;
+  return d.plan;
+}
+
+let removed = [], toastTimer = 0, editId = null;
+function removeDevices(list, msg) {
+  if (!list.length) return;
+  removed = list.map(d => ({d, i: devices.indexOf(d)}));
+  devices = devices.filter(d => !list.includes(d));
+  saveDevices();
+  const t = $('toast'); t.firstElementChild.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 8000);
+  if (!$('devDlg').open) return;
+  renderDevRows();
+}
+function undoRemove() {
+  for (const {d, i} of removed.sort((a, b) => a.i - b.i)) { delete d.plan; devices.splice(Math.min(i, devices.length), 0, d); }
+  removed = []; $('toast').hidden = true;
+  devicesChanged();
+}
+// Maskiner vars körning (låst start + drifttid) har passerats tas bort.
+function pruneDevices() {
+  const now = Date.now(), done = devices.filter(d => d.plan && now >= d.plan.e);
+  if (done.length) removeDevices(done, done.length === 1 ? `${done[0].name || 'Maskinen'} är klar och har tagits bort` : `${done.length} maskiner är klara och har tagits bort`);
+  return done.length > 0;
 }
 
 function relDay(ms) {
@@ -632,20 +701,27 @@ function relDay(ms) {
 
 function renderDevices() {
   const list = $('devList');
+  pruneDevices();
+  // Medan ett kort redigeras byggs listan inte om, så att det man skriver inte försvinner.
+  if (editId && devices.some(d => d.id === editId) && list.querySelector('.devEdit')) return;
+  editId = null;
   if (!devices.length) { list.innerHTML = `<p class="hint">Tryck på <b>Lägg till…</b> och välj till exempel tvättmaskin eller diskmaskin. Då visar appen när det är billigast att starta den, både här och som en linje i grafen.</p>`; return; }
   const area = devArea(), f = nf(), unit = UNITS[S.cur][S.unit], fac = factor(), now = Date.now();
   const money = new Intl.NumberFormat('sv-SE',{style:'currency',currency:S.cur,minimumFractionDigits:2,maximumFractionDigits:2});
   list.innerHTML = devices.map(d => {
-    const w = bestWindow(upcoming, area, d.min, now);
-    const head = `<h3><b><i style="background:${devColor(d)}"></i>${esc(d.name || 'Maskin')}</b> <span>${esc(durText(d.min))} · ${area}</span></h3>`;
+    const w = planFor(d, now);
+    const head = `<button class="devDel ed" data-edit="${esc(d.id)}" aria-label="Ändra ${esc(d.name || 'maskin')}" title="Ändra"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button><button class="devDel" data-del="${esc(d.id)}" aria-label="Ta bort ${esc(d.name || 'maskin')}" title="Ta bort">×</button><h3><b><i style="background:${devColor(d)}"></i>${esc(d.name || 'Maskin')}</b> <span>${esc(durText(d.min))} · ${area}</span></h3>`;
     if (!w) return `<div class="dev">${head}<div class="sub">Det finns inga kommande priser som räcker för en hel körning. Morgondagens priser kommer runt kl. 13.</div></div>`;
+    if (now >= w.s) return `<div class="dev">${head}
+      <div class="when">Pågår</div>
+      <div class="sub">Startade ${esc(fHour.format(w.s))} · klar ${esc(fHour.format(w.e))}. Tas sedan bort automatiskt.</div></div>`;
     const nowAvg = windowAvg(upcoming, area, now, d.min * 6e4);
     const startsNow = w.s - now < 15 * 6e4;
     let extra = '';
-    if (nowAvg != null && !startsNow && nowAvg - w.avg > 0) extra = `<div class="sub save">${esc(f.format((nowAvg - w.avg) * fac))} ${esc(unit)} billigare än att starta nu${d.kwh ? ` (sparar ${esc(money.format((nowAvg - w.avg) / 1000 * d.kwh))})` : ''}</div>`;
+    if (nowAvg != null && !startsNow && nowAvg - w.avg > 0) extra = `<div class="sub save">${esc(f.format((nowAvg - w.avg) * fac))} ${esc(unit)} billigare än att starta nu${d.kwh ? ` (sparar ${esc(money.format((nowAvg - w.avg) / 1000 * d.kwh * vatF()))})` : ''}</div>`;
     return `<div class="dev">${head}
       <div class="when">${startsNow ? 'Starta nu' : `Starta ${esc(relDay(w.s))} ${esc(fHour.format(w.s))}`}</div>
-      <div class="sub">Klar ${esc(relDay(w.e - 1) === relDay(w.s) ? '' : relDay(w.e - 1) + ' ')}${esc(fHour.format(w.e))} · snitt ${esc(f.format(w.avg * fac))} ${esc(unit)}${d.kwh ? ` · ca ${esc(money.format(w.avg / 1000 * d.kwh))} per körning` : ''}</div>${extra}</div>`;
+      <div class="sub">Klar ${esc(relDay(w.e - 1) === relDay(w.s) ? '' : relDay(w.e - 1) + ' ')}${esc(fHour.format(w.e))} · snitt ${esc(f.format(w.avg * fac))} ${esc(unit)}${d.kwh ? ` · ca ${esc(money.format(w.avg / 1000 * d.kwh * vatF()))} per körning` : ''}</div>${extra}</div>`;
   }).join('') + (upcoming.length && sthlmDate(upcoming[upcoming.length-1].s) === today() ? `<p class="hint">Morgondagens priser är inte publicerade än (normalt runt kl. 13). Då kan en billigare tid dyka upp.</p>` : '');
 }
 
@@ -695,6 +771,7 @@ $('devArea').addEventListener('change', e => { S.devArea = e.target.value; save(
 function syncControls() {
   for (const b of $('period').children) b.setAttribute('aria-pressed', b.dataset.v === S.period);
   for (const b of $('type').children) b.setAttribute('aria-pressed', b.dataset.v === S.type);
+  for (const b of $('vat').children) b.setAttribute('aria-pressed', b.dataset.v === (S.vat ? '1' : '0'));
   for (const b of $('areas').children) b.setAttribute('aria-pressed', !!S.areas[b.dataset.v]);
   $('navRow').hidden = S.period === 'range';
   $('rangeRow').hidden = S.period !== 'range';
@@ -711,6 +788,7 @@ $('areas').innerHTML = AREAS.map(a => `<button class="chip" data-v="${a}" aria-p
 const change = (fn, reload = true) => { fn(); save(); syncControls(); if (reload) load(); else render(); };
 $('period').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) change(() => { if (v === 'range' && S.period !== 'range') { const [a,b] = periodRange(); S.from = a; S.to = b; } S.period = v; }); });
 $('type').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) change(() => S.type = v, false); });
+$('vat').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) change(() => S.vat = v === '1', false); });
 $('areas').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; if (S.areas[v] && visibleAreas().length === 1) return; change(() => S.areas[v] = !S.areas[v], false); });
 $('cur').addEventListener('change', e => change(() => S.cur = e.target.value));
 $('unit').addEventListener('change', e => change(() => S.unit = e.target.value, false));
@@ -744,7 +822,52 @@ ro.observe($('chartBox'));
 syncControls();
 load();
 // Håll "nu" och starttiderna aktuella, och hämta morgondagens priser när de publiceras.
-setInterval(() => { loadUpcoming(); if (meta.a) { computeChartWins(); drawChart(); } }, 5 * 6e4);
+setInterval(async () => {
+  await loadUpcoming();
+  // Har morgondagens priser kommit medan standardvyn är öppen byts den till idag 09:00 – imorgon 24:00.
+  if (S.period === 'day' && S.date === today() && meta.a === today() && !meta.ext && upcoming.some(p => sthlmDate(p.s) !== today())) load();
+  else if (meta.a) { computeChartWins(); drawChart(); }
+}, 5 * 6e4);
+// Varje minut: lås starttider som har passerats och ta bort maskiner som är klara.
+setInterval(() => { if (!devices.length) return; renderDevices(); if (meta.a) { computeChartWins(); drawChart(); } }, 6e4);
+// Ändra namn, programtid och förbrukning direkt på kortet.
+function openEdit(d) {
+  editId = d.id;
+  const card = $('devList').querySelector(`[data-edit="${CSS.escape(d.id)}"]`)?.closest('.dev'); if (!card) return;
+  const form = document.createElement('form');
+  form.className = 'dev devEdit'; form.style.boxShadow = `inset 4px 0 0 ${devColor(d)}`;
+  form.innerHTML = `<label class="group"><span class="lbl">Namn</span><input type="text" name="name" value="${esc(d.name || '')}" maxlength="40"></label>
+    <div class="f2"><label class="group"><span class="lbl">Programmet tar</span><select name="min">${durOptions(d.min)}</select></label>
+    <label class="group"><span class="lbl">kWh/körning</span><input type="text" name="kwh" inputmode="decimal" autocomplete="off" value="${d.kwh == null ? '' : String(d.kwh).replace('.', ',')}" placeholder="valfritt"></label></div>
+    <div class="acts"><button type="button" class="btn" data-cancel>Avbryt</button><button class="btn primary">Spara</button></div>`;
+  card.replaceWith(form);
+  form.elements.name.focus();
+  const close = () => { editId = null; renderDevices(); };
+  form.querySelector('[data-cancel]').addEventListener('click', close);
+  form.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const name = form.elements.name.value.trim(), min = +form.elements.min.value;
+    const kwh = parseFloat(String(form.elements.kwh.value).replace(',', '.'));
+    if (name) d.name = name;
+    d.kwh = kwh > 0 ? kwh : null;
+    if (min !== d.min) {
+      d.min = min;
+      // Pågår körningen ändras bara sluttiden, annars räknas en ny starttid fram.
+      if (d.plan && Date.now() >= d.plan.s) d.plan.e = d.plan.s + min * 6e4; else delete d.plan;
+    }
+    editId = null; devicesChanged();
+  });
+}
+$('devList').addEventListener('click', e => {
+  const ed = e.target.closest('[data-edit]');
+  if (ed && !ed.closest('.devEdit')) { const d = devices.find(x => x.id === ed.dataset.edit); if (d) openEdit(d); return; }
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const d = devices.find(x => x.id === b.dataset.del); if (!d) return;
+  removeDevices([d], `${d.name || 'Maskinen'} har tagits bort`);
+  devicesChanged();
+});
+$('undo').addEventListener('click', undoRemove);
 }
 </script>
 </body>
