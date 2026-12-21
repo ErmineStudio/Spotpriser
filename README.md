@@ -105,3 +105,11 @@ Starta sedan med `Starta-Spotpriser.cmd -Lan`. Servern skriver ut adressen som d
 - Utan inloggning lämnar Nord Pool bara ut ungefär de senaste två månaderna. Äldre dagar finns bara om appen sparade dem när de var nya.
 - Morgondagens priser publiceras normalt runt kl. 13.
 - Spotpriset är utan moms, energiskatt, nätavgift och elhandlarens påslag. Moms, energiskatt och nätavgift kan läggas till via momsvippan och **Tillägg**.
+
+## Licens
+
+**Koden** (`index.html`, skripten i `scripts/`, `Spotpriser-server.ps1`, `Starta-Spotpriser.cmd` och workflow-filen i `.github/`) får användas fritt enligt [MIT-licensen](LICENSE). Du får använda, ändra och dela den, privat och kommersiellt, så länge licenstexten och copyright-raden följer med. Koden levereras som den är, utan garantier.
+
+**Prisdatan** omfattas inte av licensen. Det gäller filerna i `data/` och de priser appen visar. Priserna kommer från Nord Pool och tillhör Nord Pool. De lyder under Nord Pools villkor, så läs dem innan du använder eller sprider datan vidare.
+
+Spotpriser är ett fritidsprojekt och har ingen koppling till Nord Pool.
